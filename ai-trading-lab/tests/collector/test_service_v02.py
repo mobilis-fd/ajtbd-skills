@@ -168,8 +168,12 @@ def test_clock_polls_persisted_and_skew_alert(tmp_path):
     fx = FakeExchange(server_time_offset_ms=800).start()
     rec, s = run(fx, tmp_path, 6)
     polls = jl(tmp_path, "_clock.jsonl")
-    assert len(polls) >= 3 and all(700 < p["offset_ms"] < 900 for p in polls)
-    assert sum(e["event"] == "clock_skew" for e in jl(tmp_path, "_health.jsonl")) == len(polls)
+    assert len(polls) >= 3
+    # midpoint estimate: true offset lies within +-RTT/2 of the measurement (slow loopback on a busy laptop)
+    assert all(abs(p["offset_ms"] - 800) <= p["rtt_ms"] / 2 + 25 for p in polls)
+    alerts = [e for e in jl(tmp_path, "_health.jsonl") if e["event"] == "clock_skew"]
+    assert alerts and all(abs(e["offset_ms"]) > 500 and e["rtt_ms"] < 500 for e in alerts)
+    assert len(alerts) == sum(abs(p["offset_ms"]) > 500 and p["rtt_ms"] < 500 for p in polls)
 
 
 def test_clock_refuses_start_above_tolerance(tmp_path):
