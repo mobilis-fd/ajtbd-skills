@@ -49,13 +49,18 @@ def analyse(run: Path) -> dict:
     start = pd.Timestamp(next((h["time"] for h in health if h["event"] == "start"), summ.get("started_utc")))
     stop = pd.Timestamp(summ.get("finished_utc") or health[-1]["time"])
     dur = (stop - start).total_seconds()
-    off = float(np.median([c["offset_ms"] for c in clock])) if clock else 0.0
+    # midpoint offset error is up to RTT/2: judge the clock on low-RTT polls (fallback: all polls)
+    good = [c for c in clock if c["rtt_ms"] < 300] or clock
+    off = float(np.median([c["offset_ms"] for c in good])) if good else 0.0
     out: dict = {"run": str(run), "start": str(start), "stop": str(stop), "duration_s": dur,
                  "stop_reason": summ.get("stop_reason"), "errors": summ.get("errors"), "rows": summ.get("rows")}
 
     # ---------------- clock
     out["clock"] = {"polls": len(clock), "offset_ms": q([c["offset_ms"] for c in clock]),
                     "rtt_ms": q([c["rtt_ms"] for c in clock]),
+                    "low_rtt_polls": len([c for c in clock if c["rtt_ms"] < 300]),
+                    "offset_ms_low_rtt": q([c["offset_ms"] for c in clock if c["rtt_ms"] < 300]),
+                    "median_used_for_corrections_ms": off,
                     "skew_events": sum(h["event"] == "clock_skew" for h in health),
                     "start_check": next((h for h in health if h["event"] == "clock_check"), None)}
 
