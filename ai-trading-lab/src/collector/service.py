@@ -530,6 +530,7 @@ class Recorder:
         self.store.log("_health.jsonl", {"time": str(started), "event": "start", "duration_s": self.duration_s,
                                          "quota": self.store.quota, "host": platform.platform(), "pid": os.getpid()})
         self._install_signal_handlers()
+        self.store.log("_health.jsonl", {"time": str(utcnow()), "event": "keep_awake", "status": keep_awake(True)})
         async with aiohttp.ClientSession() as self.session:
             clk = await self.check_clock()
             if abs(clk["median_offset_ms"]) > self.clock_tolerance_ms:
@@ -554,6 +555,7 @@ class Recorder:
             for t in running:
                 t.cancel()
             await asyncio.gather(*running, return_exceptions=True)
+        keep_awake(False)
         self.flush()                                    # final flush (quota reserve keeps room for it)
         compaction = []
         if cfg.get("compaction", True) and not self.store.full:
@@ -597,6 +599,21 @@ class Recorder:
                         "full": self.store.full},
             "compaction": compaction or [],
         }
+
+
+def keep_awake(on: bool) -> str:
+    """Windows: ask the OS not to sleep while this process runs (SetThreadExecutionState; released automatically when
+    the process exits, no admin rights, no persistent power-setting change). Lid close / battery policies still apply."""
+    if platform.system() != "Windows":
+        return "not_windows"
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        flags = ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0)
+        prev = ctypes.windll.kernel32.SetThreadExecutionState(flags)
+        return "ok" if prev else "failed"
+    except Exception as e:
+        return f"error {type(e).__name__}"
 
 
 def os_time_sync_status() -> str:

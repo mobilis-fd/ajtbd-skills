@@ -176,3 +176,15 @@ def test_clock_refuses_start_above_tolerance(tmp_path):
     fx = FakeExchange(server_time_offset_ms=1500).start()
     rec, s = run(fx, tmp_path, 6)
     assert s["stop_reason"] == "clock_skew" and s["rows"]["written"] == 0
+
+
+def test_pilot_analyze_on_short_run(tmp_path):
+    from src.collector.pilot_analyze import analyse
+    fx = FakeExchange().start()
+    rec, s = run(fx, tmp_path, 8)
+    (tmp_path / "run_summary.json").write_text(json.dumps(s, default=str))
+    a = analyse(tmp_path)
+    assert a["criteria"]["2_no_loss"] and a["criteria"]["11_no_403_451"]
+    assert a["storage"]["index_rows"] == s["rows"]["written"] and not a["storage"]["tmp_files_left"]
+    assert set(a["bookTicker_raw"]) == set(BOOK) and a["bookTicker_raw"]["BTCUSDT"]["spread_bps"]["p50"] > 0
+    assert set(a["markPrice"]) == set(BOOK) and a["clock"]["polls"] >= 3
