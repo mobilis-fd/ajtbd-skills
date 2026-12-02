@@ -162,3 +162,17 @@ def test_quota_autostop_no_overflow(tmp_path):
     assert used <= quota
     assert not list(tmp_path.rglob(".tmp-*"))
     assert any(g["reason"] == "disk_quota_reached" for g in jl(tmp_path, "_gaps.jsonl"))
+
+
+def test_clock_polls_persisted_and_skew_alert(tmp_path):
+    fx = FakeExchange(server_time_offset_ms=800).start()
+    rec, s = run(fx, tmp_path, 6)
+    polls = jl(tmp_path, "_clock.jsonl")
+    assert len(polls) >= 3 and all(700 < p["offset_ms"] < 900 for p in polls)
+    assert sum(e["event"] == "clock_skew" for e in jl(tmp_path, "_health.jsonl")) == len(polls)
+
+
+def test_clock_refuses_start_above_tolerance(tmp_path):
+    fx = FakeExchange(server_time_offset_ms=1500).start()
+    rec, s = run(fx, tmp_path, 6)
+    assert s["stop_reason"] == "clock_skew" and s["rows"]["written"] == 0

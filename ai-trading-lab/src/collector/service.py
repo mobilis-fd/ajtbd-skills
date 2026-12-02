@@ -367,6 +367,7 @@ class Recorder:
         off = clock_offset(sent, pd.Timestamp(body["serverTime"], unit="ms", tz="UTC"), recv)
         off["time"] = str(recv)
         self.clock.append(off)
+        self.store.log("_clock.jsonl", off)          # every poll persisted (control run: only the median survived)
         if abs(off["offset_ms"]) > self.cfg.get("clock_skew_alert_ms", 500) and off["rtt_ms"] < 500:
             self.store.log("_health.jsonl", {"time": str(recv), "event": "clock_skew", **off})
 

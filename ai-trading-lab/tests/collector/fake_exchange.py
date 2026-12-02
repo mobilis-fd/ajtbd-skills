@@ -38,7 +38,7 @@ class FakeExchange:
         self.ws_port, self.http_port = _port(), _port()
         self.k = {"spot_drop_at_s": None, "malformed_at_s": None, "skip_kline_index": None, "fut_silent": False,
                   "mark_omit": [], "oi_status": 200, "time_delay_s": 0.0, "new_funding_at_s": None,
-                  "book_interval_s": 0.05, "kline_interval_s": 0.5}
+                  "book_interval_s": 0.05, "server_time_offset_ms": 0, "kline_interval_s": 0.5}
         self.k.update(knobs)
         self.sent = {"bookTicker": {s: 0 for s in BOOK}, "kline": 0, "markPrice": 0, "forceOrder": 0, "malformed": 0}
         self.t0 = None
@@ -122,7 +122,7 @@ class FakeExchange:
         p, q = req.path, req.query
         if p.endswith("/time"):
             await asyncio.sleep(self.k["time_delay_s"])
-            return web.json_response({"serverTime": int(time.time() * 1000)})
+            return web.json_response({"serverTime": int(time.time() * 1000) + self.k["server_time_offset_ms"]})
         if p == "/fapi/v1/openInterest":
             if self.k["oi_status"] != 200:
                 return web.json_response({"code": -1}, status=self.k["oi_status"])
