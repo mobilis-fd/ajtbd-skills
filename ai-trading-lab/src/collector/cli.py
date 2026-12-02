@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import resource
 import sys
 import time
 from pathlib import Path
@@ -13,6 +12,19 @@ from pathlib import Path
 import yaml
 
 from src.config import ROOT
+
+def _usage():
+    """(cpu seconds, max RSS MB). `resource` is Unix-only; on Windows fall back to psutil (peak working set)."""
+    try:
+        import resource
+        u = resource.getrusage(resource.RUSAGE_SELF)
+        return u.ru_utime + u.ru_stime, u.ru_maxrss / 1024
+    except ImportError:
+        import psutil
+        p = psutil.Process()
+        ct, mi = p.cpu_times(), p.memory_info()
+        return ct.user + ct.system, getattr(mi, "peak_wset", mi.rss) / 2 ** 20
+
 
 DEFAULT = ROOT / "configs" / "collector_v01.yaml"
 
@@ -35,13 +47,13 @@ def main(argv=None):
     cfg = yaml.safe_load(open(a.config))
     from src.collector.service import Recorder
     rec = Recorder(cfg, Path(a.out))
-    t0, c0 = time.time(), resource.getrusage(resource.RUSAGE_SELF)
+    t0, (c0, _) = time.time(), _usage()
     stats = asyncio.run(rec.run(a.duration))
-    c1 = resource.getrusage(resource.RUSAGE_SELF)
+    c1, rss1 = _usage()
     el = time.time() - t0
     stats.update(elapsed_s=el, rows_per_s=stats["rows_written"] / el if el else None,
-                 bytes_on_disk=rec.w.used_bytes(), cpu_s=c1.ru_utime + c1.ru_stime - c0.ru_utime - c0.ru_stime,
-                 max_rss_mb=c1.ru_maxrss / 1024,
+                 bytes_on_disk=rec.w.used_bytes(), cpu_s=c1 - c0,
+                 max_rss_mb=rss1,
                  bytes_per_day_extrapolated=rec.w.used_bytes() / el * 86400 if el else None)
     Path(a.out).mkdir(parents=True, exist_ok=True)
     (Path(a.out) / "smoke_report.json").write_text(json.dumps(stats, indent=2, default=str))

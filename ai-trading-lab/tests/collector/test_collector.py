@@ -88,7 +88,7 @@ def test_writer_atomic_partition_checksum_schema_and_quota(tmp_path):
     w = C.PartitionWriter(tmp_path, quota_bytes=10 ** 9)
     rows = [C.parse_spot_kline(kline(i), T0) for i in range(5)]
     p = w.write(rows, 1)
-    assert "venue=binance/market=spot/type=kline_1m/date=2026-11-25/symbol=BTCUSDT" in str(p)
+    assert "venue=binance/market=spot/type=kline_1m/date=2026-11-25/symbol=BTCUSDT" in p.as_posix()
     t = pq.read_table(p)
     assert t.column_names == C.RECORD_FIELDS and t.num_rows == 5
     assert pq.ParquetFile(p).metadata.row_group(0).column(0).compression == "ZSTD"
