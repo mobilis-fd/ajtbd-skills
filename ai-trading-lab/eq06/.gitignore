@@ -1,0 +1,4 @@
+# iShares/SSGA data: personal use only, never commit
+data/
+*.xls
+*.xlsx
