@@ -1,0 +1,17 @@
+# Market Data Recorder v0.2 pilot config (read-only, public data, no keys). Pilot > 30 min needs --confirm-pilot.
+kline_symbols: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT, ADAUSDT, DOGEUSDT, LINKUSDT, LTCUSDT]   # spot 1m closed bars
+book_symbols: [BTCUSDT, ETHUSDT, SOLUSDT]        # spot bookTicker: every update + 1 s grid sample
+futures_symbols: [BTCUSDT, ETHUSDT, SOLUSDT]     # USD-M markPrice@1s (mark, index, indicative funding), OI, realized funding
+liquidations: true                               # forceOrder, separate stream, flagged incomplete by source design
+l2_depth: false                                  # not recorded in the pilot
+agg_trades: false                                # not recorded in the pilot
+oi_poll_s: 300
+funding_poll_s: 300
+clock_poll_s: 60
+flush_s: 60
+compaction: true                                 # additive: compacted copies, raw parts are never deleted
+stale: {kline_s: 90, bookTicker_s: 5, bookTicker_health_s: 10, markPrice_s: 5, connection_silent_s: 30, oi_s: 600}
+funding_publication_lag_min: {primary: 5, sensitivity: 15}
+disk_quota_gb: 2
+clock_skew_alert_ms: 500
+clock_refuse_ms: 1000

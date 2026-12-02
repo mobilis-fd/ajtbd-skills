@@ -40,7 +40,7 @@ import pandas as pd
 import yaml
 
 from src.collector.core import PartitionWriter, QuotaExceeded, assert_public_url, clock_offset, parse_open_interest
-from src.collector.service import FUT_REST, FUT_WS, FUT_WS_PUBLIC, SPOT_REST, SPOT_WS, Recorder, now
+from src.collector.service_v01 import FUT_REST, FUT_WS, FUT_WS_PUBLIC, SPOT_REST, SPOT_WS, Recorder, now
 from src.config import ROOT
 
 DEFAULT_CFG = ROOT / "configs" / "collector_v01.yaml"
