@@ -40,7 +40,7 @@ import pandas as pd
 import yaml
 
 from src.collector.core import PartitionWriter, QuotaExceeded, assert_public_url, clock_offset, parse_open_interest
-from src.collector.service import FUT_REST, FUT_WS, SPOT_REST, SPOT_WS, Recorder, now
+from src.collector.service import FUT_REST, FUT_WS, FUT_WS_PUBLIC, SPOT_REST, SPOT_WS, Recorder, now
 from src.config import ROOT
 
 DEFAULT_CFG = ROOT / "configs" / "collector_v01.yaml"
@@ -149,7 +149,7 @@ class SmokeRecorder(Recorder):
         from src.collector.core import Backoff
         assert_public_url(url)
         bo = Backoff()
-        tag = "spot" if "stream.binance.com" in url else "usdm"
+        tag = "usdm" if "fstream." in url else "spot"
         while not self.stop.is_set():
             try:
                 t0 = time.time()
@@ -247,8 +247,10 @@ async def ws_probe(seconds: int = 60) -> list[dict]:
     import websockets
     urls = {"spot depth20@100ms + aggTrade (BTC,ETH,SOL)": SPOT_WS + "/".join(
                 f"{s}@depth20@100ms/{s}@aggTrade" for s in ("btcusdt", "ethusdt", "solusdt")),
-            "usdm depth20@100ms + aggTrade + forceOrder (BTC,ETH,SOL)": FUT_WS + "/".join(
-                f"{s}@depth20@100ms/{s}@aggTrade/{s}@forceOrder" for s in ("btcusdt", "ethusdt", "solusdt"))}
+            "usdm /public depth20@100ms (BTC,ETH,SOL)": FUT_WS_PUBLIC + "/".join(
+                f"{s}@depth20@100ms" for s in ("btcusdt", "ethusdt", "solusdt")),
+            "usdm /market aggTrade + forceOrder (BTC,ETH,SOL)": FUT_WS + "/".join(
+                f"{s}@aggTrade/{s}@forceOrder" for s in ("btcusdt", "ethusdt", "solusdt"))}
     out = []
     for name, url in urls.items():
         assert_public_url(url)

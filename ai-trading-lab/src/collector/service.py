@@ -18,7 +18,10 @@ from src.collector.core import (Backoff, BookTickerSampler, Deduper, PartitionWr
                                 parse_spot_kline)
 
 SPOT_WS = "wss://stream.binance.com:9443/stream?streams="
-FUT_WS = "wss://fstream.binance.com/stream?streams="
+# USD-M futures WS is split into routed endpoints; the legacy unrouted URL only serves /public (book) streams since the
+# 2026-04-23 decommission, so markPrice/aggTrade/forceOrder/kline need /market (found in smoke MDR-S1, 2026-12-02).
+FUT_WS = "wss://fstream.binance.com/market/stream?streams="
+FUT_WS_PUBLIC = "wss://fstream.binance.com/public/stream?streams="
 SPOT_REST = "https://api.binance.com"
 FUT_REST = "https://fapi.binance.com"
 

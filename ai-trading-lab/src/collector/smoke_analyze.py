@@ -182,7 +182,15 @@ def analyse(run_dir: Path) -> dict:
     gp = store / "_gaps.jsonl"
     out["gap_log"] = [json.loads(l) for l in gp.read_text().splitlines()] if gp.exists() else []
 
+    # silent-stream check: every configured WS stream must have produced rows
+    cfg = rep.get("config") or {}
+    expected = {"kline_1m": cfg.get("kline_symbols", []), "bookTicker": cfg.get("book_symbols", []),
+                "markPrice": cfg.get("futures_symbols", [])}
+    present = {"kline_1m": set(kq), "bookTicker": set(spreads), "markPrice": set(mq)}
+    out["silent_streams"] = {k: sorted(set(v) - present[k]) for k, v in expected.items() if set(v) - present[k]}
+
     out["headline"] = {
+        "silent_streams": out["silent_streams"],
         "spread_bps_raw": {s: {k: v.get(k) for k in ("p50", "p90", "p95", "p99")}
                            for s, v in ((s, d["raw_updates"]["bps"]) for s, d in spreads.items())},
         "spread_bps_1s": {s: {k: d["spread_bps_time_weighted"].get(k) for k in ("p50", "p90", "p95", "p99")}
