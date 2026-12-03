@@ -43,6 +43,24 @@ class LagProbe:
             self.t.append(time.time())
 
 
+class OrderedDeduper:
+    """O(1) FIFO eviction (OrderedDict.popitem(last=False)); v0.2's Deduper pops via next(iter(dict)), which scans the
+    deleted-entry prefix of the dict and becomes O(n) once the 500 k window is full."""
+
+    def __init__(self, maxlen: int):
+        from collections import OrderedDict
+        self.seen, self.maxlen, self.duplicates = OrderedDict(), maxlen, 0
+
+    def is_new(self, key) -> bool:
+        if key in self.seen:
+            self.duplicates += 1
+            return False
+        self.seen[key] = None
+        if len(self.seen) > self.maxlen:
+            self.seen.popitem(last=False)
+        return True
+
+
 def lag_stats(a) -> dict:
     a = np.asarray(a, dtype="float64")
     if a.size == 0:
@@ -73,8 +91,10 @@ def child(a) -> int:
         from src.collector.service import Recorder
         rec = Recorder(cfg, out, quota_bytes=int(a.quota_gb * 2**30), duration_s=a.duration, endpoints=sim["endpoints"],
                        clock_tolerance_ms=1e9)
+        if a.old_dedup_fix:                 # diagnostic variant: same v0.2 code with an O(1) eviction deduper
+            rec.dedup = OrderedDeduper(500_000)
         probe = LagProbe()
-        extra = {"rescan_s": [], "compaction_s": None}
+        extra = {"rescan_s": [], "compaction_s": None, "dedup_fix": bool(a.old_dedup_fix)}
 
         async def rescans():
             while not rec.stop.is_set() and a.rescan_every:
@@ -178,7 +198,8 @@ def run_one(a) -> dict:
     cmd = [sys.executable, "-m", "src.collector.bench", "child", "--impl", a.impl, "--sim-info", str(info),
            "--duration", str(a.duration), "--out", str(out), "--config", a.config, "--bbo", a.bbo,
            "--quota-gb", str(a.quota_gb), "--prefill-files", str(a.prefill_files),
-           "--rescan-every", str(a.rescan_every), "--compact-at", str(a.compact_at)]
+           "--rescan-every", str(a.rescan_every), "--compact-at", str(a.compact_at)] + \
+        (["--old-dedup-fix"] if a.old_dedup_fix else [])
     t0 = time.time()
     ch = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=open(out / "child.log", "w"), stderr=subprocess.STDOUT)
     pc = psutil.Process(ch.pid)
@@ -268,8 +289,29 @@ def analyse_output(data: Path, sim: dict) -> dict:
 
 
 def matrix(a) -> int:
-    levels = [p for p in a.levels.split(";")]
     rows = []
+    if a.plan:
+        plan = json.loads(Path(a.plan).read_text())
+        done = {r.get("run") for r in json.loads((Path(a.out) / "matrix.json").read_text())} \
+            if (Path(a.out) / "matrix.json").exists() else set()
+        if done:
+            rows = json.loads((Path(a.out) / "matrix.json").read_text())
+        for step in plan["runs"]:
+            name = step["name"]
+            if name in done:
+                continue
+            ns = argparse.Namespace(**{**vars(a), **{k: v for k, v in step.items() if k != "name"},
+                                       "out": str(Path(a.out) / name)})
+            print(f"== {name} ({step})", flush=True)
+            try:
+                r = run_one(ns)
+                rows.append(compact_row(name, r))
+            except SystemExit as e:
+                rows.append({"run": name, "error": str(e)})
+            print(json.dumps(rows[-1], default=str), flush=True)
+            Path(a.out, "matrix.json").write_text(json.dumps(rows, indent=2, default=str))
+        return 0
+    levels = [p for p in a.levels.split(";")]
     for impl, bbo in [x.split(":") for x in a.impls.split(",")]:
         for lv in levels:
             name = f"{impl}_{bbo}_{lv.replace(':', 'x').replace(',', '_')}"
@@ -315,6 +357,8 @@ def main(argv=None) -> int:
         q.add_argument("--rescan-every", type=float, default=0)
         q.add_argument("--compact-at", type=float, default=0)
         q.add_argument("--sim-info", default=None)
+        q.add_argument("--old-dedup-fix", action="store_true")
+        q.add_argument("--plan", default=None, help="matrix: JSON plan with a list of runs")
         q.add_argument("--levels", default="300;600;1000;1500;600:20,3000:5")
         q.add_argument("--impls", default="old:full,new:full,new:core")
     a = ap.parse_args(argv)

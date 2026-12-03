@@ -1,0 +1,20 @@
+{"note": "MDR-REMEDIATION-01 stage 5 plan: offline, 127.0.0.1 only. Old = recorder v0.2 (pilot code), new = v0.3. Old runs use the pilot's 600 s rescan and a 27 k-file directory; old needs > 500 k messages before its deduper window is full, so its runs are longer.",
+ "runs": [
+  {"name": "old_full_300",   "impl": "old", "bbo": "full", "profile": "300",  "duration": 600,  "prefill_files": 27000, "rescan_every": 600, "compact_at": 0, "old_dedup_fix": false},
+  {"name": "old_full_600",   "impl": "old", "bbo": "full", "profile": "600",  "duration": 1200, "prefill_files": 27000, "rescan_every": 600, "compact_at": 900, "old_dedup_fix": false},
+  {"name": "old_full_1000",  "impl": "old", "bbo": "full", "profile": "1000", "duration": 1200, "prefill_files": 27000, "rescan_every": 600, "compact_at": 900, "old_dedup_fix": false},
+  {"name": "old_full_1500",  "impl": "old", "bbo": "full", "profile": "1500", "duration": 900,  "prefill_files": 27000, "rescan_every": 600, "compact_at": 0, "old_dedup_fix": false},
+  {"name": "old_full_burst", "impl": "old", "bbo": "full", "profile": "600:60,3000:5", "duration": 600, "prefill_files": 27000, "rescan_every": 600, "compact_at": 0, "old_dedup_fix": false},
+  {"name": "oldfix_full_1500", "impl": "old", "bbo": "full", "profile": "1500", "duration": 900, "prefill_files": 27000, "rescan_every": 600, "compact_at": 0, "old_dedup_fix": true},
+  {"name": "new_full_300",   "impl": "new", "bbo": "full", "profile": "300",  "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_full_600",   "impl": "new", "bbo": "full", "profile": "600",  "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_full_1000",  "impl": "new", "bbo": "full", "profile": "1000", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_full_1500",  "impl": "new", "bbo": "full", "profile": "1500", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_full_burst", "impl": "new", "bbo": "full", "profile": "600:60,3000:5", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_full_3000",  "impl": "new", "bbo": "full", "profile": "3000", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_core_300",   "impl": "new", "bbo": "core", "profile": "300",  "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_core_600",   "impl": "new", "bbo": "core", "profile": "600",  "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_core_1000",  "impl": "new", "bbo": "core", "profile": "1000", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_core_1500",  "impl": "new", "bbo": "core", "profile": "1500", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false},
+  {"name": "new_core_burst", "impl": "new", "bbo": "core", "profile": "600:60,3000:5", "duration": 360, "prefill_files": 27000, "rescan_every": 120, "compact_at": 240, "old_dedup_fix": false}
+ ]}
