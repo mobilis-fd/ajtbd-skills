@@ -1,0 +1,26 @@
+# Market Data Recorder v0.3 (read-only, public data, no keys). Runs > 30 min need --confirm-pilot and the owner's
+# separate written approval. Quota is capped at 2 GiB by the code.
+profile_note: "bbo_mode: full = every bookTicker update + 1 s samples (FULL_BBO); core = 1 s samples only (CORE)"
+bbo_mode: full
+kline_symbols: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT, ADAUSDT, DOGEUSDT, LINKUSDT, LTCUSDT]
+book_symbols: [BTCUSDT, ETHUSDT, SOLUSDT]
+futures_symbols: [BTCUSDT, ETHUSDT, SOLUSDT]
+liquidations: true                   # forceOrder: incomplete by source design (latest per symbol per second)
+l2_depth: false
+agg_trades: false
+oi_poll_s: 300
+oi_timely_s: 60                      # an OI answer later than slot + 60 s is stored as late_poll, never as the slot value
+funding_poll_s: 300
+clock_poll_s: 60
+flush_s: 60
+max_buffer_rows: 1000000             # per process; above it new rows are dropped, counted and journalled
+backfill_max_attempts: 6
+rest_concurrency: 4
+rescan_s: 600                        # disk scan in a thread; reports drift only
+compaction_on_exit: false            # compaction is a separate phase: python -m src.collector.cli compact <dir>
+stale: {kline_s: 90, bookTicker_s: 5, bookTicker_health_s: 10, markPrice_s: 5, connection_silent_s: 30, oi_s: 600}
+funding_publication_lag_min: {primary: 5, sensitivity: 15}
+disk_quota_gb: 2
+quota_reserve_mb: 8
+clock_skew_alert_ms: 500
+clock_refuse_ms: 1000
