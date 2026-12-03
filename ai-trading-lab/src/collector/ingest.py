@@ -71,6 +71,7 @@ class SpotIngest:
         self.lag = array("f")
         self.sampler_late = array("f")
         self.stop_local = threading.Event()
+        self.final_evt = threading.Event()
         self.fatal: str | None = None
         self.ws = None
         self.conn_last = time.monotonic()
@@ -308,13 +309,13 @@ class SpotIngest:
                              "source_sequence": seq, "flags": status, "payload": json.dumps(p, separators=(",", ":"))})
 
     def writer(self) -> None:
+        """Periodic flush. The FINAL flush waits for `final_evt`, which run() sets only after the event loop and the
+        sampler have stopped, so no row can be appended after the last drain (race seen on Windows: 1 row of 3021)."""
         nxt = time.monotonic() + self.flush_s
-        while True:
-            stop = self.stop_local.wait(max(0.0, nxt - time.monotonic()))
+        while not self.final_evt.wait(max(0.0, nxt - time.monotonic())):
             nxt += self.flush_s
             self.flush()
-            if stop:
-                break
+        self.flush()
 
     def flush(self) -> None:
         """Drain both deques (exactly the rows present now) and write one Parquet file per partition."""
@@ -398,7 +399,8 @@ class SpotIngest:
         asyncio.run(self.main())
         self.phase["ws_closed"] = iso(time.time_ns())
         th_s.join(5)
-        th_w.join(600)                      # final flush drains everything
+        self.final_evt.set()                # producers have stopped: the writer's last flush drains everything
+        th_w.join(600)
         self.phase["drained"] = iso(time.time_ns())
         import numpy as np
         lag = np.asarray(self.lag, dtype="float64"); late = np.asarray(self.sampler_late, dtype="float64")
